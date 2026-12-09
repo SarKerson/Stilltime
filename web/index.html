@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#253438">
+<title>Stilltime · Focus timer</title>
+<link rel="icon" href="./assets/icon.png">
+<link rel="apple-touch-icon" href="./assets/icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<img class="landscape" id="landscape" src="./assets/pacific.webp" alt="">
+<div class="edge-shade" aria-hidden="true"></div>
+<header class="chrome">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Stilltime</div>
+  <nav aria-label="Timer tools">
+    <button class="tool" id="sound" aria-label="Mute chime" title="Mute chime"><i data-icon="sound"></i></button>
+    <button class="tool" id="settings" aria-label="Timer settings" title="Timer settings"><i data-icon="settings"></i></button>
+    <span class="tool-divider"></span>
+    <button class="tool" id="expand" aria-label="Enter fullscreen" title="Enter fullscreen (F)"><i data-icon="expand"></i></button>
+  </nav>
+</header>
+<main class="clock">
+  <div class="phase adaptive" id="phase"><span class="phase-light"></span><span id="phase-name">Focus</span></div>
+  <div class="digits adaptive" id="time" role="timer" aria-live="off" aria-label="Time remaining">25:00</div>
+  <div class="actions chrome">
+    <button class="primary" id="toggle"><i data-icon="play"></i><span>Start focus</span></button>
+    <button class="reset" id="reset" title="Restart this session" aria-label="Restart this session" hidden><i data-icon="reset"></i></button>
+  </div>
+</main>
+<footer class="chrome">
+  <div class="cycle"><div class="ticks" aria-hidden="true"><b></b><b></b><b></b><b></b></div><span id="cycle-label">Session 1 of 4</span></div>
+  <button class="scenery" id="scenery" title="Change backdrop"><i data-icon="photo"></i><span id="scenery-name">Pacific dusk</span><i data-icon="chevron"></i></button>
+</footer>
+<dialog id="panel" aria-labelledby="panel-title">
+  <div class="panel-head"><h1 id="panel-title">Backdrops</h1><button class="close" id="close" aria-label="Close"><i data-icon="close"></i></button></div>
+  <section id="gallery">
+    <div class="presets" role="group" aria-label="Built-in backdrops">
+      <button class="preset" data-backdrop="./assets/pacific.webp" aria-pressed="true"><img src="./assets/pacific.webp" alt=""><span>Pacific dusk</span></button>
+      <button class="preset" data-backdrop="./assets/alpine.webp" aria-pressed="false"><img src="./assets/alpine.webp" alt=""><span>Alpine light</span></button>
+    </div>
+    <button class="upload" id="choose"><i data-icon="upload"></i>Choose a photo</button>
+    <p class="hint">Drop a JPG, PNG, or WebP here. Your photo stays on this device.</p>
+    <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" hidden>
+  </section>
+  <form id="preferences" hidden>
+    <fieldset><legend>Session lengths</legend>
+      <label>Focus <span><input name="focus" type="number" min="1" max="180" required inputmode="numeric"> min</span></label>
+      <label>Short break <span><input name="short" type="number" min="1" max="180" required inputmode="numeric"> min</span></label>
+      <label>Long break <span><input name="long" type="number" min="1" max="180" required inputmode="numeric"> min</span></label>
+    </fieldset>
+    <p class="hint">A long break follows every fourth focus session.</p>
+    <button class="save" type="submit">Save settings</button>
+  </form>
+  <p class="error" id="panel-error" role="alert"></p>
+</dialog>
+<p id="notice" class="notice" role="status"></p>
+</body>
+</html>

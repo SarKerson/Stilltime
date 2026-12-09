@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { _electron as electron } from 'playwright-core';
+import { createState } from '../web/timer.js';
+
+const project = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
+const packaged = process.env.STILLTIME_EXECUTABLE;
+const executablePath = packaged || (await import('electron')).default;
+const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'stilltime-desktop-smoke-'));
+const launch = () => electron.launch({
+  executablePath,
+  args: [...(packaged ? [] : [project]), '--user-data-dir=' + profile],
+});
+let application;
+try {
+  // Exercise completion in a hidden window without waiting a full focus session.
+  const fixture = { ...createState(), status: 'paused', remaining: 6 };
+  const savePath = path.join(profile, 'timer.json');
+  await fs.writeFile(savePath, JSON.stringify(fixture));
+  application = await launch();
+  const page = await application.firstWindow();
+  await page.waitForURL('stilltime://app/index.html');
+  await application.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    if (!window.isVisible()) return new Promise(resolve => window.once('show', () => resolve()));
+  });
+  const snapshot = await page.evaluate(() => window.focusDesktop.getState());
+  assert.equal(snapshot.status, 'paused');
+  assert.equal(snapshot.remaining, 6);
+  const modules = await page.evaluate(async () => {
+    const { createState } = await import('./timer.js');
+    return { phase: createState().phase, secure: isSecureContext, storage: !!indexedDB };
+  });
+  assert.deepEqual(modules, { phase: 'focus', secure: true, storage: true });
+
+  await application.evaluate(({ Tray, powerSaveBlocker }) => {
+    const setToolTip = Tray.prototype.setToolTip;
+    Tray.prototype.setToolTip = function (text) {
+      globalThis.smokeTray = this;
+      return setToolTip.call(this, text);
+    };
+    // Capture the menu built on click without opening a blocking OS popup in CI.
+    Tray.prototype.popUpContextMenu = menu => { globalThis.smokeMenu = menu; };
+    const start = powerSaveBlocker.start.bind(powerSaveBlocker);
+    powerSaveBlocker.start = type => {
+      globalThis.smokeBlocker = start(type);
+      return globalThis.smokeBlocker;
+    };
+  });
+  await page.getByRole('button', { name: 'Enter fullscreen' }).click();
+  await page.waitForFunction(() => window.focusDesktop.isFullscreen());
+  await page.evaluate(() => {
+    window.smokeChimes = 0;
+    window.focusDesktop.onChime(() => { window.smokeChimes += 1; });
+  });
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+  const awake = () => application.evaluate(({ powerSaveBlocker }) =>
+    powerSaveBlocker.isStarted(globalThis.smokeBlocker));
+  assert.equal(await awake(), true);
+  if (process.platform !== 'linux') {
+    const paused = await application.evaluate(() => {
+      globalThis.smokeTray.emit('click');
+      const menu = globalThis.smokeMenu;
+      const pause = menu.items.find(item => item.label === 'Pause focus');
+      pause.click();
+      return menu.items[0].label;
+    });
+    assert.match(paused, /Focus\s+00:0[1-6]/);
+    assert.equal((await page.evaluate(() => window.focusDesktop.getState())).status, 'paused');
+    assert.equal(await awake(), false);
+    await application.evaluate(() => {
+      globalThis.smokeTray.emit('click');
+      globalThis.smokeMenu.items.find(item => item.label === 'Resume focus').click();
+    });
+    assert.equal(await awake(), true);
+  }
+  await page.evaluate(() => window.focusDesktop.onFullscreen(value => { window.smokeFullscreen = value; }));
+  await application.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    window.focus();
+    window.webContents.focus();
+    window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+    window.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+  });
+  await page.waitForFunction(() => window.smokeFullscreen === false, undefined, { timeout: 10000 });
+  assert.equal(await awake(), false);
+  if (process.platform !== 'linux') {
+    const hidden = await application.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      window.close();
+      return !window.isDestroyed() && !window.isVisible();
+    });
+    assert.equal(hidden, true);
+  }
+  await page.waitForFunction(() => window.smokeChimes === 1, undefined, { polling: 100 });
+  const completed = JSON.parse(await fs.readFile(savePath));
+  assert.equal(completed.completed, 1);
+  assert.equal(completed.phase, 'short');
+  assert.equal(completed.status, 'ready');
+  if (process.platform !== 'linux') {
+    assert.equal(await application.evaluate(({ BrowserWindow }) => {
+      globalThis.smokeTray.emit('click');
+      globalThis.smokeMenu.items.find(item => item.label === 'Open Stilltime').click();
+      return BrowserWindow.getAllWindows()[0].isVisible();
+    }), true);
+  }
+  await application.close();
+  application = await launch();
+  const reopened = await application.firstWindow();
+  await reopened.waitForURL('stilltime://app/index.html');
+  assert.deepEqual(await reopened.evaluate(() => window.focusDesktop.getState()), completed);
+  console.log('Passed: desktop loading, IPC, native fullscreen, display wake lock, available tray controls, completion chime, persistence, and relaunch.');
+} finally {
+  if (application) await application.close();
+  if (path.dirname(profile) === os.tmpdir() && path.basename(profile).startsWith('stilltime-desktop-smoke-')) {
+    await fs.rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+}

@@ -1,0 +1,86 @@
+name: Desktop builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            runner: macos-15
+            executable: Stilltime.app/Contents/MacOS/Stilltime
+            extension: zip
+          - target: darwin-x64
+            runner: macos-15-intel
+            executable: Stilltime.app/Contents/MacOS/Stilltime
+            extension: zip
+          - target: win32-x64
+            runner: windows-2025
+            executable: Stilltime.exe
+            extension: zip
+          - target: linux-x64
+            runner: ubuntu-22.04
+            executable: Stilltime
+            extension: tar.gz
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run pack
+      - name: Test the packaged Windows or Mac app
+        if: runner.os != 'Linux'
+        env:
+          STILLTIME_EXECUTABLE: ${{ github.workspace }}/dist/Stilltime-${{ matrix.target }}/${{ matrix.executable }}
+        run: node desktop/smoke.js
+      - name: Test the packaged Linux app on a virtual desktop
+        if: runner.os == 'Linux'
+        env:
+          STILLTIME_EXECUTABLE: ${{ github.workspace }}/dist/Stilltime-${{ matrix.target }}/${{ matrix.executable }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth openbox libgtk-3-0 libnss3 libasound2 libgbm1 libnotify4 libayatana-appindicator3-1
+          xvfb-run -a sh -c 'openbox --sm-disable >/dev/null 2>&1 & exec node desktop/smoke.js'
+      - name: Save the portable app
+        uses: actions/upload-artifact@v7
+        with:
+          name: Stilltime-${{ matrix.target }}
+          path: dist/Stilltime-${{ matrix.target }}.${{ matrix.extension }}
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Stilltime-*
+          path: packages
+          merge-multiple: true
+      - name: Create the tagged release with all four native packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --verify-tag --title "Stilltime $TAG" --generate-notes \
+            packages/Stilltime-darwin-arm64.zip packages/Stilltime-darwin-x64.zip \
+            packages/Stilltime-win32-x64.zip packages/Stilltime-linux-x64.tar.gz
