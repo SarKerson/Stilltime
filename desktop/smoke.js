@@ -21,7 +21,8 @@ try {
   const savePath = path.join(profile, 'timer.json');
   await fs.writeFile(savePath, JSON.stringify(fixture));
   application = await launch();
-  const page = await application.firstWindow();
+  application.context().setDefaultTimeout(12000);
+  const page = await application.firstWindow({ timeout: 12000 });
   await page.waitForURL('stilltime://app/index.html');
   await application.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0];
@@ -52,6 +53,7 @@ try {
   });
   await page.getByRole('button', { name: 'Enter fullscreen' }).click();
   await page.waitForFunction(() => window.focusDesktop.isFullscreen());
+  await page.getByRole('button', { name: 'Exit fullscreen' }).waitFor();
   await page.evaluate(() => {
     window.smokeChimes = 0;
     window.focusDesktop.onChime(() => { window.smokeChimes += 1; });
@@ -71,6 +73,9 @@ try {
     });
     assert.match(paused, /Focus\s+00:0[1-6]/);
     assert.equal((await page.evaluate(() => window.focusDesktop.getState())).status, 'paused');
+    if (process.platform === 'darwin') {
+      assert.match(await application.evaluate(() => globalThis.smokeTray.getTitle()), /^Ⅱ 00:0[1-6]$/);
+    }
     assert.equal(await awake(), false);
     await application.evaluate(() => {
       globalThis.smokeTray.emit('click');
@@ -110,7 +115,8 @@ try {
   }
   await application.close();
   application = await launch();
-  const reopened = await application.firstWindow();
+  application.context().setDefaultTimeout(12000);
+  const reopened = await application.firstWindow({ timeout: 12000 });
   await reopened.waitForURL('stilltime://app/index.html');
   assert.deepEqual(await reopened.evaluate(() => window.focusDesktop.getState()), completed);
   console.log('Passed: desktop loading, IPC, native fullscreen, display wake lock, available tray controls, completion chime, persistence, and relaunch.');
