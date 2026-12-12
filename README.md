@@ -6,7 +6,7 @@ A photo-led Pomodoro timer for a second screen. The Mac menu bar shows the same 
 
 Download the archive for your computer from [GitHub Releases](https://github.com/SarKerson/Stilltime/releases/latest). Choose **darwin-arm64** for an Apple silicon Mac, **darwin-x64** for an Intel Mac, **win32-x64** for Windows, or **linux-x64** for Linux.
 
-![Stilltime with the Pacific dusk backdrop](docs/stilltime.png)
+![Stilltime showing a Weekly task below the 25-minute timer, with music controls and the Pacific dusk backdrop](docs/stilltime.png)
 
 ## Run from source
 
