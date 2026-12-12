@@ -121,8 +121,11 @@ try {
   const reopened = await application.firstWindow({ timeout: 12000 });
   await reopened.waitForURL('stilltime://app/index.html');
   assert.deepEqual(await reopened.evaluate(() => window.focusDesktop.getState()), completed);
-  assert.equal(completed.history.length, 1);
-  assert.equal(completed.history[0].complete, true);
+  // The tray pause on Windows and macOS splits a single focus into two segments.
+  assert.deepEqual(completed.history.map(entry => entry.complete),
+    process.platform === 'linux' ? [true] : [false, true]);
+  assert.equal(completed.history.reduce((ms, entry) => ms + entry.end - entry.start, 0),
+    fixture.remaining * 1000);
   const weekly=path.join(profile,'demo','Journal','weekly');
   await fs.mkdir(weekly,{recursive:true});
   const today=new Date();
