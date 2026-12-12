@@ -11,7 +11,7 @@ if (!iconType) throw new Error('Build Stilltime on Windows, macOS or Linux.');
 
 // All runtime code is in desktop/ and web/. Development tools and user files
 // at the repository root must never become part of the downloadable app.
-const runtimePath = /^\/(?:package\.json$|web(?:\/|$)|desktop(?:$|\/(?:main\.js$|preload\.cjs$|icons(?:\/|$))))/;
+const runtimePath = /^\/(?:package\.json$|web(?:\/|$)|desktop(?:$|\/(?:(?:main|vault|workspace)\.js$|preload\.cjs$|icons(?:\/|$))))/;
 const [folder] = await packager({
   dir: root,
   name: 'Stilltime',

@@ -7,6 +7,11 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('focusDesktop', {
+  showPlayer: id => ipcRenderer.invoke('music:player', id),
+  stopPlayer: () => ipcRenderer.invoke('music:stop'),
+  openMusic: id => ipcRenderer.invoke('music:open', id),
+  weekly: (action, data) => ipcRenderer.invoke('weekly:action', action, data),
+  onWeekly: callback => subscribe('weekly:changed', callback),
   getState: () => ipcRenderer.invoke('timer:get'),
   dispatch: action => ipcRenderer.invoke('timer:dispatch', action),
   onState: callback => subscribe('timer:state', callback),

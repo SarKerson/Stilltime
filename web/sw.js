@@ -1,7 +1,9 @@
 const scope = self.registration.scope;
 const prefix = 'stilltime:' + scope + ':';
-const cacheName = prefix + 'v1';
+const cacheName = prefix + 'v3';
 const files = [
+  'music.js', 'playlist.js', 'week.js', 'board.js', 'gallery.js', 'extras.css',
+  ...['inter','eb-garamond','cormorant-garamond','space-grotesk','jetbrains-mono'].map(name=>'fonts/'+name+'.woff2'),
   'index.html', 'app.js', 'timer.js', 'photos.js', 'style.css', 'manifest.webmanifest',
   'assets/pacific.webp', 'assets/alpine.webp', 'assets/icon.png', 'assets/icon-512.png',
 ].map(file => new URL(file, scope).href);

@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="./assets/icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./extras.css">
 <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -17,6 +18,8 @@
 <header class="chrome">
   <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Stilltime</div>
   <nav aria-label="Timer tools">
+    <button class="tool" id="weekly" title="Weekly" aria-label="Weekly" hidden><svg viewBox="0 0 24 24"><path d="m3 6 2 2 4-5M12 6h9M3 16l2 2 4-5m3 3h9"/></svg></button>
+    <button class="tool" id="music-button" title="Music" aria-label="Music"><svg viewBox="0 0 24 24"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg></button>
     <button class="tool" id="sound" aria-label="Mute chime" title="Mute chime"><i data-icon="sound"></i></button>
     <button class="tool" id="settings" aria-label="Timer settings" title="Timer settings"><i data-icon="settings"></i></button>
     <span class="tool-divider"></span>
@@ -26,6 +29,7 @@
 <main class="clock">
   <div class="phase adaptive" id="phase"><span class="phase-light"></span><span id="phase-name">Focus</span></div>
   <div class="digits adaptive" id="time" role="timer" aria-live="off" aria-label="Time remaining">25:00</div>
+  <div id="task-name" class="adaptive" hidden></div>
   <div class="actions chrome">
     <button class="primary" id="toggle"><i data-icon="play"></i><span>Start focus</span></button>
     <button class="reset" id="reset" title="Restart this session" aria-label="Restart this session" hidden><i data-icon="reset"></i></button>
@@ -38,13 +42,33 @@
 <dialog id="panel" aria-labelledby="panel-title">
   <div class="panel-head"><h1 id="panel-title">Backdrops</h1><button class="close" id="close" aria-label="Close"><i data-icon="close"></i></button></div>
   <section id="gallery">
-    <div class="presets" role="group" aria-label="Built-in backdrops">
+    <details id="look">
+      <summary>Clock appearance</summary>
+      <label>Typeface <select id="font">
+        <option value="inter">Minimal · Inter</option>
+        <option value="eb-garamond">Classic · EB Garamond</option>
+        <option value="cormorant-garamond">Elegant · Cormorant</option>
+        <option value="space-grotesk">Modern · Space Grotesk</option>
+        <option value="jetbrains-mono">Mono · JetBrains Mono</option>
+      </select></label>
+      <label>Size <input id="size" type="range" min="70" max="125" step="5"></label>
+      <label>Weight <input id="weight" type="range" min="400" max="700" step="50"></label>
+      <div class="row"><button class="chip" id="auto">Auto</button><div id="palette"></div>
+        <input id="color" aria-label="Custom color" type="color"></div>
+      <button class="link" id="restore">Restore defaults</button>
+      <p class="hint">Saved for this backdrop</p>
+    </details>
+    <h2>Landscapes</h2>
+    <div class="presets"  role="group" aria-label="Built-in backdrops">
       <button class="preset" data-backdrop="./assets/pacific.webp" aria-pressed="true"><img src="./assets/pacific.webp" alt=""><span>Pacific dusk</span></button>
       <button class="preset" data-backdrop="./assets/alpine.webp" aria-pressed="false"><img src="./assets/alpine.webp" alt=""><span>Alpine light</span></button>
     </div>
-    <button class="upload" id="choose"><i data-icon="upload"></i>Choose a photo</button>
+    <h2>My photos</h2>
+    <div class="presets" id="personal"></div>
+    <button class="upload"  id="choose"><i data-icon="upload"></i>Add photos</button>
     <p class="hint">Drop a JPG, PNG, or WebP here. Your photo stays on this device.</p>
-    <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" hidden>
+    <input type="file" id="photo-file" multiple accept="image/jpeg,image/png,image/webp" hidden>
+    <label>Next photo after focus <input type="checkbox" id="rotate"></label>
   </section>
   <form id="preferences" hidden>
     <fieldset><legend>Session lengths</legend>
@@ -57,6 +81,64 @@
   </form>
   <p class="error" id="panel-error" role="alert"></p>
 </dialog>
-<p id="notice" class="notice" role="status"></p>
+<dialog id="music" aria-labelledby="music-title">
+  <div class="panel-head"><h1 id="music-title">Music</h1><button class="close" aria-label="Close music" data-icon="close"></button></div>
+  <p class="error" id="music-error" role="alert"></p>
+  <div id="library-controls" hidden>
+    <label>Playlist <select id="playlists"></select></label>
+    <div id="local-player">
+      <audio id="audio" controls preload="metadata"></audio>
+      <div class="row">
+        <button class="chip" id="previous-track" aria-label="Previous track">⏮</button>
+        <select id="repeat" aria-label="Playback mode"><option value="all">Repeat all</option><option value="one">Repeat one</option><option value="once">Play once</option></select>
+        <button class="chip" id="next-track" aria-label="Next track">⏭</button>
+      </div>
+      <ol id="tracks"></ol>
+      <button class="link" id="append-tracks">+ Add tracks</button>
+    </div>
+    <div id="online-player" hidden>
+      <div class="row"><button class="chip" id="load-player">Open player ↗</button><button id="stop-player" class="link">Stop</button>
+        <button class="link" id="external">Open NetEase ↗</button></div>
+      <p class="hint">Use the official player window to play or pause. Availability and repeat depend on NetEase.</p>
+    </div>
+    <button class="link" id="remove-playlist">Delete playlist</button>
+  </div>
+  <details id="new-list" open>
+    <summary>New playlist</summary>
+    <input id="list-name" placeholder="Playlist name (optional)" aria-label="Playlist name" maxlength="80">
+    <button class="save" id="import-tracks">Import local music</button>
+    <input hidden multiple type="file" id="audio-files" accept="audio/*,.m3u,.m3u8,.flac,.opus,.m4a">
+    <p class="hint">Select or drop audio files, optionally with an M3U playlist. Saved on this device. Encrypted NCM files are unsupported.</p>
+    <form id="netease">
+      <label for="share">网易云音乐 · NetEase Cloud Music</label>
+      <input id="share" required placeholder="Playlist URL or ID" maxlength="2048">
+      <button class="save" type="submit">Add NetEase playlist</button>
+      <p class="hint">Saves a link to the official online player. Use a full music.163.com playlist link or numeric ID.</p>
+    </form>
+  </details>
+</dialog>
+<dialog id="board" aria-label="Weekly tasks">
+  <div class="panel-head"><h1>Weekly</h1><button class="close" aria-label="Close weekly" data-icon="close"></button></div>
+  <div class="row"><button class="chip" id="prev" aria-label="Previous week">‹</button>
+    <button class="link" id="week" title="Return to current week"></button>
+    <button class="chip" id="next" aria-label="Next week">›</button></div>
+  <p id="theme"></p>
+  <form id="capture">
+    <input id="idea" placeholder="Capture a thought…" aria-label="New task" maxlength="500" required>
+    <div class="row"><input type="date" aria-label="Due date" id="due"><button class="chip" type="submit">+ Inbox</button></div>
+    <p class="hint">Saved to the current week · Ctrl / ⌘ K</p>
+  </form>
+  <p class="error" id="problem" role="alert"></p>
+  <div id="pending"></div>
+  <div id="tasks"></div>
+  <div id="stats"></div>
+  <label>Show task on clock<input id="show-task" type="checkbox" checked></label>
+  <button class="link" id="clear-task">Focus without a task</button>
+  <div class="row"><button class="link" id="open-note">Open Weekly ↗</button>
+    <button class="link" id="refresh">Refresh</button></div>
+  <button class="save" id="vault">Choose Obsidian vault</button>
+  <p class="hint" id="vault-hint"></p>
+</dialog>
+<p id="notice"  class="notice" role="status"></p>
 </body>
 </html>

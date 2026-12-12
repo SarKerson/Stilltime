@@ -42,3 +42,11 @@ test('accepts supported photo signatures even without a MIME type', async () => 
   }
   assert.equal(await isPhoto(new Blob(['<svg/>'], { type: 'image/png' })), false);
 });
+
+test('photo hue changes the automatic tint and custom ink keeps contrast support',()=>{
+  const warm=[85,30,10,255], cool=[10,30,85,255];
+  assert.notEqual(contrastStyle(warm).ink,contrastStyle(cool).ink);
+  const style=contrastStyle(warm,'#551e0a');
+  assert.equal(style.ink,'#551e0a');
+  assert.notEqual(style.scrim,'transparent');
+});

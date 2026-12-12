@@ -1,3 +1,6 @@
+import { setupMusic } from './music.js';
+import { gallery } from './gallery.js';
+import { setupBoard } from './board.js';
 import { createState, restoreState, transition, remainingSeconds, formatTime } from './timer.js';
 import { setupPhotos } from './photos.js';
 
@@ -37,7 +40,11 @@ let immersive = false;
 let idleTimeout;
 let messageTimeout;
 let wake;
-let photos;
+let photos, drawGallery, initialized=false;
+const music=byId('music');
+const dropMusic=setupMusic(desktop,reveal);
+const board=byId('board');
+const updateBoard=desktop && setupBoard(desktop,message,reveal);
 function message(text) {
   byId('notice').textContent = text;
   clearTimeout(messageTimeout);
@@ -79,9 +86,9 @@ async function updateWake() {
 function reveal() {
   clearTimeout(idleTimeout);
   document.body.classList.remove('quiet');
-  if (fullscreen && state.status === 'running' && !panel.open) {
+  if (fullscreen && state.status === 'running' && !board.open && !panel.open && !music.open) {
     idleTimeout = setTimeout(() => {
-      if (!panel.open && !document.activeElement?.matches('button:focus-visible, input:focus-visible')) {
+      if (!board.open && !panel.open && !music.open && !document.activeElement?.matches('button:focus-visible, input:focus-visible')) {
         document.body.classList.add('quiet');
       }
     }, 2200);
@@ -93,7 +100,16 @@ function displayTime() {
   document.title = state.status === 'ready' ? 'Stilltime · ' + phases[state.phase] : value + ' · ' + phases[state.phase] + ' · Stilltime';
 }
 function render(next) {
+  if (initialized && next.completed > state.completed && next.phase!=='focus') {
+    initPhotos.then(async()=>{
+      await photos?.advance();
+      syncPhotoName();
+      drawGallery?.();
+    }).catch(err=>message(err.message));
+  }
+  initialized=true;
   state = next;
+  updateBoard?.(state);
   displayTime();
   byId('phase-name').textContent = state.status === 'paused' ? phases[state.phase] + ' · Paused' : phases[state.phase];
   toggle.querySelector('span').textContent = state.status === 'running' ? 'Pause' : state.status === 'paused' ? 'Resume' : state.phase === 'focus' ? 'Start focus' : 'Start break';
@@ -149,7 +165,7 @@ async function flipFullscreen() {
 }
 function syncPhotoName() {
   let title = 'My photo';
-  document.querySelectorAll('.preset').forEach(button => {
+  document.querySelectorAll('[data-backdrop]').forEach(button => {
     const active = image.src === new URL(button.dataset.backdrop, document.baseURI).href;
     button.setAttribute('aria-pressed', String(active));
     if (active) title = button.textContent.trim();
@@ -175,6 +191,7 @@ function openPanel(kind) {
   byId('panel-title').textContent = settings ? 'Timer settings' : 'Backdrops';
   byId('panel-error').textContent = '';
   if (settings) for (const key of ['focus', 'short', 'long']) preferences.elements[key].value = state.settings[key];
+  if (!settings) drawGallery?.();
   panel.showModal(); reveal();
 }
 toggle.addEventListener('click', () => { prepareAudio(); send({type:'toggle'}); });
@@ -197,22 +214,23 @@ preferences.addEventListener('submit', async e => {
 });
 byId('choose').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
-  const file = fileInput.files[0]; if (file) changePhoto(() => photos.setFile(file)); fileInput.value = '';
+  const files = [...fileInput.files]; if (files.length) changePhoto(() => photos.importFiles(files)); fileInput.value = '';
 });
-document.querySelectorAll('.preset').forEach(button => button.addEventListener('click', () => changePhoto(() => photos.setDefault(button.dataset.backdrop))));
+document.querySelectorAll('[data-backdrop]').forEach(button => button.addEventListener('click', () => changePhoto(() => photos.select(button.dataset.backdrop))));
 document.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
 document.addEventListener('drop', e => {
   if (!e.dataTransfer.files.length) return;
   e.preventDefault();
-  const file = e.dataTransfer.files[0];
-  changePhoto(() => photos.setFile(file));
+  const files = [...e.dataTransfer.files];
+  if (dropMusic(files)) return;
+  changePhoto(() => photos.importFiles(files));
 });
 let pointerControls = false;
 document.addEventListener('pointerdown', () => { pointerControls = true; });
 for (const event of ['pointermove','pointerdown','focusin','focusout']) document.addEventListener(event, reveal);
 document.addEventListener('keydown', e => {
   if (e.key === 'Tab') pointerControls = false;
-  if (panel.open || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (music.open || board.open || panel.open || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.key === 'Escape' && immersive) { immersive = false; setFullscreen(false); }
   if (e.key.toLowerCase() === 'f') { e.preventDefault(); flipFullscreen(); }
   if (e.code === 'Space' && (pointerControls || !e.target.closest('button, input, [contenteditable]'))) {
@@ -222,8 +240,10 @@ document.addEventListener('keydown', e => {
   }
 });
 document.addEventListener('fullscreenchange', () => setFullscreen(Boolean(document.fullscreenElement)));
-const initPhotos = setupPhotos({image, targets:[byId('phase'),byId('time')], defaultUrl:'./assets/pacific.webp'})
-  .then(controller => { photos = controller; syncPhotoName(); })
+const initPhotos = setupPhotos({image, targets:[byId('phase'),byId('time'),byId('task-name')], defaultUrl:'./assets/pacific.webp'})
+  .then(controller => { photos = controller; syncPhotoName();
+    drawGallery=gallery(photos,changePhoto,syncPhotoName,text=>{byId('panel-error').textContent=text;});
+    drawGallery(); })
   .catch(() => message('The backdrop could not be loaded.'));
 if (desktop) {
   desktop.onState(render); desktop.onChime(chime); desktop.onFullscreen(setFullscreen);

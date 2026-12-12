@@ -1,0 +1,65 @@
+@font-face{font-family:inter;src:url('./fonts/inter.woff2') format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:eb-garamond;src:url('./fonts/eb-garamond.woff2') format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:cormorant-garamond;src:url('./fonts/cormorant-garamond.woff2') format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:space-grotesk;src:url('./fonts/space-grotesk.woff2') format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:jetbrains-mono;src:url('./fonts/jetbrains-mono.woff2') format('woff2');font-weight:400 700;font-display:swap}
+.digits,.phase,#task-name{font-family:var(--font,inter),system-ui,sans-serif}
+.digits{font-weight:var(--weight,400);font-size:min(calc(clamp(72px,min(16vw,25vh),236px)*var(--scale,1)),24vw,29vh)}
+#task-name{font-size:clamp(15px,1.6vw,25px);max-width:75vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+dialog{max-height:calc(100dvh - max(100px,12vh));overscroll-behavior:contain}
+.row,.task-row,#palette{display:flex;align-items:center;justify-content:space-between;gap:6px}
+summary{cursor:pointer;font-size:14px;font-weight:600;padding:11px 0}
+h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#607065;margin:18px 0 11px}
+details,#stats{border-top:1px solid #24383124}
+select,#capture input{border:1px solid #24383133;border-radius:9px;padding:8px;background:#fffdf8;font:inherit;font-size:13px;color:inherit;max-width:100%}
+#look input{accent-color:#39594d}
+#color{width:33px;height:32px;border:0;background:none}
+#palette button{width:26px;height:26px;border-radius:50%;border:1px solid #18251933}
+#look{padding-bottom:6px}
+.chip,.link,.card button:not(.preset){background:transparent;font-size:13px;padding:8px 5px;border-radius:16px}
+.chip{padding:8px 15px;background:#263f3510}
+.chip[aria-pressed=true],.chip:hover{background:#263f35;color:white}
+.link:hover,.card button:not(.preset):hover{text-decoration:underline}
+.card{min-width:0;display:flex;flex-wrap:wrap;justify-content:space-between}
+.card .preset{width:100%}
+.card button:nth-child(2){font-size:19px;padding:2px 5px}
+.card button[aria-pressed=true]:nth-child(2){color:#956119}
+#board{inset:14px auto auto 14px;height:calc(100dvh - 28px);max-height:none;width:min(384px,100vw - 28px);background:#faf8f2f5;backdrop-filter:blur(22px);overflow-wrap:anywhere}
+#board .panel-head{margin-bottom:10px}
+#board form{border-radius:15px;background:#2446350b;padding:12px;margin:14px 0}
+#board #idea{width:100%;margin-bottom:8px}
+#theme{font:italic 17px Georgia,serif;color:#506457}
+#theme:empty{display:none}
+#tasks{margin:16px 0}
+.task-row{padding:4px;border-radius:10px}
+.task-row:hover,.task-row.selected{background:#dfe9df}
+.task-row button:first-child{font-size:21px}
+.task-row button:nth-child(2){flex:1;text-align:left;font-size:14px}
+.task-row small{display:block;margin-top:5px}
+.task-row small,.task-row button:last-child{font-size:11px;color:#596c60}
+.task-row button:disabled{cursor:default}
+#stats{padding-top:12px}
+.bars{display:flex;align-items:flex-end;justify-content:space-between;font-size:11px;text-align:center;margin:20px 0 12px}
+.bars b{display:block;width:10px;border-radius:4px;background:#62836e;margin:7px auto}
+#stats details{padding-bottom:6px}
+@media(max-width:600px){.digits{font-size:min(calc(22vw*var(--scale,1)),25vw,25vh)}.brand{font-size:20px;gap:5px}}
+@media(max-height:460px){#task-name{font-size:12px}.digits{font-size:min(calc(18vh*var(--scale,1)),22vw)}.clock{top:44%}.actions{top:calc(100% + 4px)}}
+
+#music{width:min(390px,calc(100vw - 28px));inset:82px max(14px,3.7vw) auto auto}
+#music .panel-head{margin-bottom:8px}
+#music input:not([hidden]),#music audio{width:100%;display:block}
+#music input{font-size:14px;border-radius:10px;border:1px solid #24383130;padding:10px;color:inherit;background:#fffefa}
+#music select{max-width:70%}
+#music audio{margin:8px 0 12px}
+#music .save{margin-top:10px}
+#music form{margin-top:16px;border-top:1px solid #24383124;padding-top:6px}
+#music details{margin-top:10px}
+#tracks{padding:0;list-style:none;max-height:26vh;overflow-y:auto}
+#tracks li{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:10px}
+#tracks li[aria-current=true]{background:#dce7dc;color:#254935;font-weight:600}
+#tracks li button:first-child{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#remove-playlist{color:#934134;float:right}
+#new-list{clear:both}
+#music-button.active{background:#ffffff36}
+@media(max-width:390px){header{gap:6px}.brand{font-size:19px;gap:4px}.tool{width:30px}.brand-mark{display:none}}
+@media(max-width:345px){.brand{font-size:17px}.tool{width:28px}}

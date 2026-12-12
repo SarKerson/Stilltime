@@ -69,3 +69,30 @@ The build uses the host operating system and CPU architecture and writes the run
 To verify the native window, timer persistence and fullscreen behavior in a graphical desktop session, run `node desktop/smoke.js`.
 
 On GitHub, the **Desktop builds** workflow can be started manually or by pushing a version tag such as `v1.0.0`. The workflow builds for Apple silicon, Intel Mac, Windows x64 and Linux x64. Open a completed workflow run and download the matching package under **Artifacts**.
+
+## Photo library and clock appearance
+
+Open **Backdrops** to add several JPEG, PNG or WebP files together. Select a thumbnail to switch, use the star to move favorites to the front, or delete a photo from this device. Removing the selected photo restores Pacific dusk. **Next photo after focus** cycles through imported photos in import order.
+
+Expand **Clock appearance** to choose the font, size, weight and ink for the current backdrop. Auto samples each label separately. The color circles suggest shades from the clock area. Fonts are bundled for offline use under the SIL Open Font License. See the license files in `web/fonts`. Your library and appearance settings stay in local browser or desktop storage. Clearing that storage removes them.
+
+## Weekly in the desktop app
+
+1. Open **Weekly** in the top toolbar and choose your local Obsidian vault root. Stilltime looks for `Journal/weekly/Weekly Review YYYY-MM-Www.md`, for example `Weekly Review 2026-10-W42.md`. Use one file per ISO week. The month and year follow the creation date in the Weekly template.
+2. Put ordinary Markdown checkboxes under `## Log`. Stilltime reads nested tasks, ignores fenced queries and excludes `#tmp`. A due date such as 📅 2026-10-22 determines the week. Undated tasks stay in their source week and appear folded in later weeks. The week header returns to the current week.
+3. Select a task before starting focus. Finishing the timer records a session. To mark the task done, click its circle in Weekly. This edits the original checkbox, including in older notes. Use Obsidian for recurring tasks, custom statuses and advanced Tasks rules. No plugin or Daily Notes setup is required.
+4. Press **Cmd/Ctrl + K** to capture a single line without pausing. **+ Inbox** writes to `### Inbox` under the current week's Log, even when browsing another week. If the weekly file is missing, create it in Obsidian with a Log heading, then click **Retry save** in Weekly. Pending items are kept locally per vault.
+5. Expand the time total to review focus by task. Select **Last 7 days** for a rolling view. Pauses and breaks are excluded. Resetting keeps the time already spent. History and task labels are stored with the timer in the app profile and survive removal of the original task.
+
+Stilltime checks the on-disk note before replacing it. Save edits in Obsidian before writing from Stilltime. Refresh after conflicts. Add unique Obsidian block IDs such as `^reading-1` to distinguish identical tasks and retain history when renaming a task in the same note. Without IDs, moving or renaming a task may start a separate history. A source link opens the block when available, otherwise the Log section. The web and mobile versions provide the timer and photo controls independently of the vault.
+
+## Music
+
+Select the music note in the toolbar. Closing the music panel keeps playback running. The timer's speaker button controls the completion chime independently.
+
+- **Local playlists** — enter an optional name, then select **Import local music** or drop multiple audio files. Click a track to play it. Use **Repeat all** (default), **Repeat one**, or **Play once**. The player has seeking, volume and previous/next controls. Select **New playlist** for another list, or **Add tracks** to extend the selected one.
+- **M3U / M3U8** — select one UTF-8 playlist and its audio files together. Stilltime matches filenames in order. It cannot read other files from disk or fetch remote streams listed in an M3U. Use unique filenames.
+- **Storage** — local tracks are copied into IndexedDB for offline use. Removing tracks or playlists only deletes those copies. Clearing app or browser storage removes them too. Codec support depends on the device. Try standard MP3 or WAV files. Encrypted downloads such as NCM are unsupported.
+- **NetEase Cloud Music** — paste a full playlist link such as `https://music.163.com/#/playlist?id=3778678` or its numeric ID. Expand short links first. Stilltime saves the playlist reference. On desktop, adding or selecting it opens the official player in a separate sandboxed window. On the web, choose **Open player**. Use the NetEase controls for playback. The service can limit the track list and playback by track, account or region. **Open NetEase** opens the full playlist on the website. Online songs are not downloaded or included in local repeat modes.
+
+The standard browser and desktop smoke tests use generated WAV tones to check playback. Set `STILLTIME_NETEASE_SMOKE=1` for the optional desktop check of the live public playlist and isolated player window. That check requires network access and verifies track listing only.

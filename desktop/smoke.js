@@ -1,9 +1,11 @@
+import {musicSmoke} from '../tests/music-smoke.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright-core';
+import { weekOf } from '../web/week.js';
 import { createState } from '../web/timer.js';
 
 const project = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
@@ -119,6 +121,52 @@ try {
   const reopened = await application.firstWindow({ timeout: 12000 });
   await reopened.waitForURL('stilltime://app/index.html');
   assert.deepEqual(await reopened.evaluate(() => window.focusDesktop.getState()), completed);
+  assert.equal(completed.history.length, 1);
+  assert.equal(completed.history[0].complete, true);
+  const weekly=path.join(profile,'demo','Journal','weekly');
+  await fs.mkdir(weekly,{recursive:true});
+  const today=new Date();
+  const filename='Weekly Review '+today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+weekOf(today).key.slice(-3)+'.md';
+  const file=path.join(weekly,filename);
+  await application.evaluate(({dialog},root)=>{
+    dialog.showOpenDialog=async()=>({filePaths:[root]});
+  },path.join(profile,'demo'));
+  await reopened.locator('#weekly').click();
+  await reopened.locator('#vault').click();
+  await reopened.getByText('Change vault · demo').waitFor();
+  await reopened.locator('#idea').fill('Queued item');
+  await reopened.locator('#capture button').click();
+  await reopened.locator('#board').waitFor({state:'hidden'});
+  await fs.writeFile(file,'## Log\n- [ ] Draft\n## Review\n');
+  await reopened.keyboard.press('Control+k');
+  await reopened.getByRole('button',{name:'Draft',exact:true}).waitFor();
+  await reopened.getByText('Retry save').click();
+  await reopened.getByRole('button',{name:'Queued item',exact:true}).waitFor();
+  await reopened.locator('#idea').fill('Read later');
+  await reopened.locator('#capture button').click();
+  await reopened.locator('#weekly').click();
+  await reopened.getByRole('button',{name:'Draft',exact:true}).click();
+  await reopened.waitForFunction(async()=> (await window.focusDesktop.getState()).task?.title==='Draft');
+  await reopened.locator('#weekly').click();
+  await reopened.getByRole('button',{name:'Complete Draft',exact:true}).click();
+  await reopened.waitForFunction(async()=>!(await window.focusDesktop.getState()).task);
+  assert.equal(await fs.readFile(file,'utf8'),'## Log\n- [x] Draft\n\n### Inbox\n- [ ] Queued item\n- [ ] Read later\n## Review\n');
+  await reopened.locator('#board .close').click();
+  await musicSmoke(reopened);
+  console.log('Passed: offline audio, repeat modes and persisted playlists.');
+  if (process.env.STILLTIME_NETEASE_SMOKE) {
+    await reopened.locator('#music-button').click();
+    await reopened.locator('#new-list summary').click();
+    await reopened.locator('#share').fill('3778678');
+    const opened=application.waitForEvent('window');
+    await reopened.locator('#netease button').click();
+    const music=await opened;
+    await music.locator('#player li').first().waitFor({timeout:30000});
+    assert.equal(await music.evaluate(()=>typeof window.focusDesktop),'undefined');
+    console.log('NetEase tracks loaded:',await music.locator('#player li').count());
+    await reopened.locator('#stop-player').click();
+  }
+  console.log('Passed: Weekly, deferred capture, file watching, selection, checked source.');
   console.log('Passed: desktop loading, IPC, native fullscreen, display wake lock, available tray controls, completion chime, persistence, and relaunch.');
 } finally {
   if (application) await application.close();

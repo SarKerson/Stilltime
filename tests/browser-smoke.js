@@ -1,3 +1,4 @@
+import {musicSmoke} from './music-smoke.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -42,6 +43,32 @@ try {
   await page.waitForFunction(() => document.querySelector('#scenery-name').textContent === 'My photo');
   await page.reload();
   await page.getByText('My photo',{exact:true}).waitFor();
+  await page.locator('#scenery').click();
+  const landscape=name=>path.join(root,'web/assets/'+name+'.webp');
+  await page.locator('#photo-file').setInputFiles([landscape('alpine'),landscape('pacific')]);
+  await page.locator('#panel').waitFor({state:'hidden'});
+  await page.locator('#scenery').click();
+  assert.equal(await page.locator('.card').count(),3);
+  await page.getByLabel('Favorite alpine.webp').click();
+  await page.locator('.card').first().getByAltText('alpine.webp').waitFor();
+  await page.locator('#look summary').click();
+  await page.locator('#font').selectOption('jetbrains-mono');
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#time')).fontFamily.includes('jetbrains-mono'));
+  await page.locator('#color').fill('#f8ce98');
+  await page.waitForFunction(()=>document.querySelector('#time').style.getPropertyValue('--ink')==='#f8ce98');
+  await page.locator('.card').last().locator('.preset').click();
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#time')).fontFamily.includes('inter'));
+  await page.reload();
+  await page.locator('#scenery').click();
+  await page.locator('.card').first().locator('.preset').click();
+  await page.waitForFunction(()=>document.querySelector('#time').style.getPropertyValue('--ink')==='#f8ce98');
+  await page.locator('#scenery').click();
+  page.once('dialog',d=>d.accept());
+  await page.getByText('Delete',{exact:true}).first().click();
+  await page.waitForFunction(()=>document.querySelectorAll('.card').length===2);
+  assert.equal(await page.locator('#scenery-name').textContent(),'Pacific dusk');
+  await page.locator('.card').first().locator('.preset').click();
+  await page.locator('#panel').waitFor({state:'hidden'});
   await page.getByRole('button',{name:'Enter fullscreen'}).click();
   await page.keyboard.press('Space');
   await page.getByRole('button',{name:'Pause',exact:true}).waitFor();
@@ -59,8 +86,68 @@ try {
   await page.reload();
   await page.getByRole('button',{name:'Pause',exact:true}).waitFor();
   await page.getByText('My photo',{exact:true}).waitFor();
+  for (const font of ['inter','eb-garamond','cormorant-garamond','space-grotesk','jetbrains-mono']) {
+    assert.equal(await page.evaluate(async name=>(await document.fonts.load('400 28px '+name)).length,font),1);
+  }
+  // Seed the old single-photo format, then exercise migration and an elapsed focus.
+  const migrationContext=await browser.newContext();
+  const legacy=await migrationContext.newPage();
+  legacy.setDefaultTimeout(8000);
+  legacy.on('pageerror',err=>errors.push(err.message));
+  await legacy.goto(url);
+  await legacy.waitForFunction(()=>document.querySelector('#time').style.getPropertyValue('--ink'));
+  await legacy.evaluate(async()=>{
+    const blob=await (await fetch('./assets/alpine.webp')).blob();
+    await new Promise((resolve,reject)=>{
+      const request=indexedDB.open('stilltime-photos',1);
+      request.onsuccess=()=>{
+        const tx=request.result.transaction('background','readwrite');
+        tx.objectStore('background').put(blob,'active');
+        tx.oncomplete=()=>{request.result.close();resolve();};
+        tx.onabort=()=>reject(tx.error);
+      };
+    });
+  });
+  await legacy.reload();
+  await legacy.getByText('My photo',{exact:true}).waitFor();
+  await legacy.locator('#scenery').click();
+  assert.equal(await legacy.locator('.card').count(),1);
+  await legacy.locator('#rotate').check();
+  await legacy.locator('#photo-file').setInputFiles(landscape('pacific'));
+  await legacy.locator('#panel').waitFor({state:'hidden'});
+  await legacy.evaluate(()=>{
+    const key='stilltime.timer.v1';
+    localStorage.setItem(key,JSON.stringify({phase:'focus',status:'running',remaining:2,deadline:Date.now()+1500}));
+    window.dispatchEvent(new StorageEvent('storage',{key}));
+  });
+  await legacy.getByRole('button',{name:'Start break'}).waitFor();
+  await legacy.locator('#scenery').click();
+  await legacy.locator('.card .preset[aria-pressed=true]').getByAltText('My photo').waitFor();
+  const other=await legacy.context().newPage();
+  await other.goto(url);
+  await other.locator('#scenery').click();
+  await other.waitForFunction(()=>document.querySelectorAll('.card').length===2);
+  await legacy.locator('#photo-file').setInputFiles(landscape('alpine'));
+  await legacy.locator('#panel').waitFor({state:'hidden'});
+  await other.locator('.card').first().getByRole('button',{name:/Favorite/}).click();
+  await other.getByText(/changed in another tab/).waitFor();
+  await other.reload();
+  await other.locator('#scenery').click();
+  await other.waitForFunction(()=>document.querySelectorAll('.card').length===3);
+  await other.close();
+  await legacy.close();
+  await musicSmoke(page);
+  await page.locator('#music-button').click();
+  await page.locator('#new-list summary').click();
+  await page.locator('#share').fill('https://music.163.com/#/playlist?id=3778678');
+  await page.locator('#netease button').click();
+  await page.locator('#load-player').waitFor();
+  assert.equal(await page.locator('#playlists option:checked').textContent(),'网易云音乐 · 3778678');
+  page.once('dialog',d=>d.accept());
+  await page.locator('#remove-playlist').click();
+  await page.locator('#local-player').waitFor();
   assert.deepEqual(errors, []);
-  console.log('Passed: timer, pause + reload, settings, presets, uploaded photo persistence, fullscreen auto-hide, mobile layout, offline restart, no page errors.');
+  console.log('Passed: timer, pause + reload, settings, presets, batch import, favorites, per-photo styles, deletion, offline fonts, uploaded photo persistence, fullscreen auto-hide, mobile layout, offline restart, music playback and playlists, no page errors.');
 } finally {
   await browser?.close();
   server.kill();

@@ -1,10 +1,14 @@
 import {
-  app, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, powerSaveBlocker, protocol, shell, Tray,
+  app, dialog, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, powerSaveBlocker, protocol, shell, Tray,
 } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createState, formatTime, remainingSeconds, restoreState, transition } from '../web/timer.js';
+
+import { playlistUrl } from '../web/playlist.js';
+import { track } from '../web/week.js';
+import { workspace } from './workspace.js';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.join(directory, '../web');
@@ -73,7 +77,14 @@ function persist() {
 function loadTimer() {
   savePath = path.join(app.getPath('userData'), 'timer.json');
   try {
-    return restoreState(JSON.parse(fs.readFileSync(savePath, 'utf8')), Date.now());
+    const raw = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+    const now = Date.now();
+    const before = restoreState(raw, -Infinity);
+    before.history = Array.isArray(raw.history) ? raw.history.filter(entry =>
+      Number.isSafeInteger(entry?.start) && Number.isSafeInteger(entry.end) &&
+      entry.end > entry.start && entry.end - entry.start <= 180 * 60000) : [];
+    before.task = typeof raw.task?.id==='string' && typeof raw.task.title==='string' ? raw.task : null;
+    return track(before, transition(before, {type:'tick'}, now), now);
   } catch {
     return createState();
   }
@@ -132,6 +143,16 @@ function update(action) {
   const now = Date.now();
   const before = state;
   state = transition(state, action, now);
+  if (action.type === 'bind') {
+    if (state.phase === 'focus' && state.status !== 'ready') {
+      if (action.task) throw Error('Finish or reset this focus before switching tasks.');
+      // Close the old segment without restarting the countdown.
+      const remaining = state.status === 'running' ? (state.deadline-now)/1000 : state.remaining;
+      state = {...state, remaining};
+    }
+    state = {...state, task:action.task};
+  }
+  if (state !== before) state = track(before, state, now);
   if (state !== before) {
     syncDisplaySleep();
     persist();
@@ -181,7 +202,7 @@ function createWindow() {
       window.hide();
     }
   });
-  window.on('closed', () => { window = undefined; });
+  window.on('closed', () => { closePlayer(); window = undefined; });
   for (const event of ['hide', 'minimize', 'closed', 'leave-full-screen']) {
     window.on(event, () => syncDisplaySleep(false));
   }
@@ -200,8 +221,67 @@ function createWindow() {
   window.loadURL(startUrl);
 }
 
+// NetEase requires first-party storage. Keep remote content out of the
+// timer renderer and its privileged preload, including the vault bridge.
+let player;
+function closePlayer() {
+  if (player && !player.isDestroyed()) player.destroy();
+  player = undefined;
+}
+
+function showPlayer(id) {
+  const target = playlistUrl(id, true);
+  if (player && !player.isDestroyed() && player.webContents.getURL() === target) {
+    if (player.isMinimized()) player.restore();
+    player.show();
+    return;
+  }
+  closePlayer();
+  const remote = new BrowserWindow({
+    title: '网易云音乐', width: 400, height: 520, minWidth: 310, minHeight: 350,
+    autoHideMenuBar: true, parent: window,
+    webPreferences: {
+      partition: 'stilltime-netease', sandbox: true, nodeIntegration: false, contextIsolation: true,
+    },
+  });
+  player = remote;
+  const contents = remote.webContents;
+  contents.session.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
+  contents.session.setPermissionCheckHandler(() => false);
+  const blockDownload = event => event.preventDefault();
+  const session = contents.session;
+  session.on('will-download', blockDownload);
+  remote.once('closed', () => session.off('will-download', blockDownload));
+  contents.setWindowOpenHandler(() => ({ action:'deny' }));
+  contents.on('will-navigate', event => event.preventDefault());
+  contents.on('will-redirect', event => event.preventDefault());
+  remote.on('closed', () => {
+    if (player === remote) player = undefined;
+  });
+  return remote.loadURL(target).catch(() => {
+    if (player !== remote) return;
+    closePlayer();
+    throw Error('NetEase is unavailable. Try opening the playlist in your browser.');
+  });
+}
+
 function registerBridge() {
+  const weekly = workspace({
+    directory:app.getPath('userData'),
+    choose:async () => (await dialog.showOpenDialog(window, {
+      title:'Choose Obsidian vault', properties:['openDirectory'],
+    })).filePaths[0],
+    open:uri => shell.openExternal(uri),
+    notify:() => window?.webContents.send('weekly:changed'),
+    select:(task, only) => {
+      if (!only || state.task?.id === only) update({type:'bind',task});
+    },
+  });
   const commands = {
+    'weekly:action': weekly,
+    'music:player': showPlayer,
+    'music:stop': closePlayer,
+    'music:open': id => shell.openExternal(playlistUrl(id)),
     'timer:get': () => update({ type: 'tick' }),
     'timer:dispatch': action => {
       if (!['toggle', 'reset', 'settings', 'tick'].includes(action?.type)) {
